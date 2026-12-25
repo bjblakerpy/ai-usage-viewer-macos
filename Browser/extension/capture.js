@@ -19,25 +19,15 @@ function capture() {
   const key = JSON.stringify(data.rows.map(r => [r.window, r.used]));
   if (!data.rows.length || previous === key) return;
   previous = key;
-  chrome.runtime.sendMessage(data).then(ok => {
-    if (!ok) console.warn("AI Usage Viewer dashboard helper unavailable");
+  chrome.runtime.sendMessage(data).catch(() => false).then(ok => {
+    if (!ok) {
+      previous = undefined;
+      console.warn("AI Usage Viewer dashboard helper unavailable");
+    }
   });
 }
 let timer;
 new MutationObserver(() => {
-  clearTimeout(timer);
-  timer = setTimeout(capture, 750);
+  if (!timer) timer = setTimeout(() => { timer = undefined; capture(); }, 750);
 }).observe(document.body, {subtree:true, childList:true, characterData:true});
 capture();
-// Keep dedicated background dashboards current without interrupting visible tabs.
-setInterval(() => {
-  if (!dashboard() || !document.hidden || !previous) return;
-  const dialogs = document.querySelectorAll('dialog[open], [role="dialog"]');
-  if (location.pathname === "/new") {
-    if (dialogs.length !== 1 || !dialogs[0].innerText.includes("Your usage")) return;
-    // Never reload over a draft on the underlying new-session page.
-    if ([...document.querySelectorAll('textarea,[contenteditable="true"]')]
-        .some(field => (field.value || field.innerText || "").trim())) return;
-  } else if (dialogs.length) return;
-  location.reload();
-}, 5 * 60 * 1000);

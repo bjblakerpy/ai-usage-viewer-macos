@@ -32,7 +32,7 @@ This tests and builds the app, replaces the copy in Applications, and launches i
 
 ## Dashboard setup
 
-This optional integration requires Chrome on this Mac, English-language dashboards, and /usr/bin/python3 from Apple's developer tools. Use a single Chrome profile and one dashboard tab per account. Keep the extension folder in a permanent location.
+This optional integration requires Chrome on this Mac, English-language dashboards, and /usr/bin/python3 from Apple's developer tools. Use a single Chrome profile with the intended paid accounts signed in. Keep the extension folder in a permanent location.
 
 1. Open chrome://extensions in Chrome. Enable Developer mode, click **Load unpacked**, and choose the **Browser/extension** folder.
 2. Copy the 32-letter ID from the AI Usage Viewer dashboards extension card.
@@ -41,7 +41,11 @@ This optional integration requires Chrome on this Mac, English-language dashboar
        /usr/bin/python3 Browser/dashboard.py --install EXTENSION_ID
 
 4. Open or reload [Claude usage](https://claude.ai/settings/usage) and [Gemini usage](https://gemini.google.com/usage) directly. Sign in to each service if needed. Confirm that the app shows **Dashboard** and matches the remaining percentage (100 minus the displayed usage).
-5. Leave those dedicated tabs open in the background. The extension reloads hidden usage tabs about every five minutes after a successful reading. Visible pages are not reloaded automatically. Chrome may suspend background tabs, and sign-in expiry or changes to the English labels can stop updates. Reload a dashboard to force a new reading.
+5. Close both dashboards. Keep a regular Chrome window open. The extension opens two inactive tabs about every five minutes, sends the readings to the local helper, and closes its temporary tabs after capture. A tab may appear briefly in the tab strip. Select the extension in Chrome's toolbar to check immediately.
+
+The extension leaves existing tabs alone. Selecting or pinning a temporary tab transfers control to you. An incomplete or signed-out check times out after about 45 seconds. Chrome can delay checks during sleep. If readings become stale, check that you are signed in and the dashboards still show English usage labels.
+
+**Updating an existing unpacked installation** — Copy the extension files to the same directory, open chrome://extensions and click Reload on AI Usage Viewer dashboards. Check that version 1.1.0 or newer appears. The helper registration remains valid when the extension ID stays the same.
 
 The extension reads rendered text on the usage pages. When Claude redirects to /new#settings/usage, the script runs on /new but reads the settings dialog only when that usage fragment is present. It sends only the provider, window, percentages and reset times to a local Chrome native messaging helper. It requests no cookie or history permissions. The helper writes small JSON snapshots in ~/Library/Application Support/AI Usage Viewer. The browser and CLI accounts cannot be matched automatically. Avoid mixing accounts and allow cached readings to refresh after switching.
 
@@ -49,7 +53,7 @@ To disconnect, remove the extension in Chrome and remove com.aiusageviewer.dashb
 
 ## Refresh and privacy
 
-The app checks Codex and Antigravity independently every two minutes and on wake or popover open if the last check was at least a minute ago. **Refresh** checks both clients and rereads the local feeds. Browser reloads run separately. Claude Code and dashboard files are checked every ten seconds.
+The app checks Codex and Antigravity independently every two minutes and on wake or popover open if the last check was at least a minute ago. **Refresh** checks both clients and rereads the local feeds. The extension checks dashboards separately. Claude Code and dashboard files are checked every ten seconds.
 
 Readings older than ten minutes are marked stale and excluded from new alerts. Expired windows disappear until a new reading arrives. Without a reset time, the app drops the reading after thirty minutes. Account checks use the signed-in CLIs, which contact their providers. The app does not send a model prompt for quota checks. Local fallbacks may lag behind activity elsewhere. The desktop Antigravity fallback uses its local language server and may only expose one window per model.
 
@@ -59,6 +63,7 @@ Eight days of percentage history are saved locally for the charts and pace estim
 
     swift test
     node Browser/test.js
+    node Browser/test_worker.js
     python3 Browser/test_host.py
     make build
 

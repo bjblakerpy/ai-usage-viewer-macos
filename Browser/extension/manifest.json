@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "AI Usage Viewer dashboards",
-  "version": "1.0.1",
-  "permissions": ["nativeMessaging"],
+  "version": "1.1.0",
+  "permissions": ["nativeMessaging", "alarms", "storage"],
+  "action": {"default_title": "Check Claude and Gemini balances now"},
   "background": {"service_worker": "worker.js"},
   "content_scripts": [{
     "matches": ["https://gemini.google.com/usage*", "https://claude.ai/settings/usage*", "https://claude.ai/new*"],
