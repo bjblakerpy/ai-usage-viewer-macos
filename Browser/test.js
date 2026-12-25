@@ -15,3 +15,21 @@ assert.deepEqual(read("claude", "Current session\nResets in 1h 5m\n60% left", no
   [{window:"session", used:40, reset:+now/1000 + 3900}]);
 assert.deepEqual(read("gemini", "Current usage\nWeekly limit\n120% used\nUsage settings\n10% used", now).rows, []);
 console.log("Dashboard formats passed");
+
+// Exercise the redirect without reading the underlying new-session page.
+const vm = require("node:vm");
+const fs = require("node:fs");
+const capture = fs.readFileSync(__dirname + "/extension/capture.js", "utf8");
+const captured = [];
+const context = {
+  readQuota: read, location: {origin:"https://claude.ai", pathname:"/new", hash:"#settings/usage"},
+  document: {body: {}, querySelector: () => ({innerText:"Your usage\nCurrent session\n1%\nThis week\n11%"})},
+  chrome:{runtime:{sendMessage: async data => { captured.push(data); return true; }}},
+  MutationObserver: class {observe() {}}, setInterval() {}
+};
+vm.runInNewContext(capture, context);
+assert.deepEqual(captured[0].rows.map(row => row.used), [1,11]);
+context.location.hash = "";
+context.document.querySelector = () => { throw new Error("Unexpected dialog access"); };
+vm.runInNewContext("capture()", context);
+console.log("Claude redirect passed");
