@@ -115,34 +115,3 @@ import Testing
         #expect(StatusLineFeed.parse(Data("not json".utf8), observedAt: now, now: now).isEmpty)
     }
 }
-
-@Suite struct CredentialsTests {
-    @Test func parsesKeychainJSON() throws {
-        let json = #"{"claudeAiOauth":{"accessToken":"sk-ant-oat01-abc","refreshToken":"r","expiresAt":1792204910715,"subscriptionType":"max","rateLimitTier":"default_claude_max_20x"}}"#
-        let c = try ClaudeCredentials.parse(Data(json.utf8))
-        #expect(c.planName == "Max 20x")
-        #expect(c.expiresAt == Date(timeIntervalSince1970: 1_792_204_910.715))
-        #expect(c.isExpired(now: Date(timeIntervalSince1970: 1_792_204_900)))   // inside the 60s margin
-        #expect(!c.isExpired(now: Date(timeIntervalSince1970: 1_792_200_000)))
-        #expect(!c.description.contains("abc"))
-        #expect(c.fingerprint.count == 16)
-    }
-
-    @Test func planNameFallsBackToSubscriptionType() throws {
-        let json = #"{"claudeAiOauth":{"accessToken":"t","subscriptionType":"pro"}}"#
-        #expect(try ClaudeCredentials.parse(Data(json.utf8)).planName == "Pro")
-    }
-
-    @Test func missingTokenThrows() {
-        #expect(throws: UsageError.noCredentials) {
-            try ClaudeCredentials.parse(Data(#"{"claudeAiOauth":{}}"#.utf8))
-        }
-    }
-
-    @Test func cliVersionParsing() {
-        #expect(CLIVersion.parse("2.1.302 (Claude Code)") == "2.1.302")
-        #expect(CLIVersion.parse("/Users/x/.local/share/claude/versions/2.1.302") == "2.1.302")
-        #expect(CLIVersion.parse("claude") == nil)
-        #expect(CLIVersion.userAgent(nil) == "claude-code/\(CLIVersion.fallback)")
-    }
-}

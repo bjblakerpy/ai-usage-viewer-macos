@@ -47,8 +47,8 @@ nonisolated enum MenuBarPresenter {
             .joined(separator: "\n") + staleNote
 
         var p = MenuBarPresentation(
-            sessionFraction: session.map { min(1, $0.percent / 100) },
-            weeklyFraction:  weekly.map { min(1, $0.percent / 100) },
+            sessionFraction: session.map { $0.remaining / 100 },
+            weeklyFraction:  weekly.map { $0.remaining / 100 },
             text: "—", caption: nil, severity: .normal, isStale: staleProviders.contains(.claude),
             tooltip: tooltip.isEmpty ? "Usage: no data yet" : tooltip
         )
@@ -56,7 +56,7 @@ nonisolated enum MenuBarPresenter {
         if mode == .both {
             let shown = [session, weekly].compactMap { $0 }
             guard !shown.isEmpty else { return p }
-            p.text = shown.map { TimeFormatting.percent($0.percent) }.joined(separator: " · ")
+            p.text = shown.map { TimeFormatting.percent($0.remaining) }.joined(separator: " · ")
             if let urgent = mostUrgent(shown, projections) {
                 p.severity = projections[urgent.kind]?.severity ?? .normal
                 if p.severity > .normal { p.caption = alertCaption(urgent, projections[urgent.kind], now: now) }
@@ -64,16 +64,17 @@ nonisolated enum MenuBarPresenter {
             return p
         }
 
+        let fresh = limits.filter { !staleProviders.contains($0.provider) }
         let chosen: UsageLimit? = switch mode {
         case .session: session
         case .weekly:  weekly
-        default:       mostUrgent(limits, projections)
+        default:       mostUrgent(fresh.isEmpty ? limits : fresh, projections)
         }
         guard let chosen else { return p }
         let projection = projections[chosen.kind]
         p.provider = chosen.provider
         p.isStale = staleProviders.contains(chosen.provider)
-        p.text = TimeFormatting.percent(chosen.percent)
+        p.text = TimeFormatting.percent(chosen.remaining)
         p.severity = projection?.severity ?? .normal
         p.caption = alertCaption(chosen, projection, now: now) ?? (chosen.shortLabel.isEmpty ? nil : chosen.shortLabel)
         return p
@@ -108,7 +109,7 @@ nonisolated enum MenuBarPresenter {
     }
 
     static func line(_ limit: UsageLimit, _ p: Projection?, now: Date, fmt: TimeFormatting) -> String {
-        var parts = ["\(limit.fullTitle): \(TimeFormatting.percent(limit.percent))"]
+        var parts = ["\(limit.fullTitle): \(TimeFormatting.percent(limit.remaining)) left"]
         if let p {
             let d = Describe.projection(p, now: now, fmt: fmt)
             if !d.isEmpty { parts.append(d.lowercased().hasPrefix("on pace") ? "on pace" : d) }

@@ -1,228 +1,96 @@
-// PopoverView.swift
-// AI Usage Viewer
-
 import AppKit
 import SwiftUI
 
 struct PopoverView: View {
     let store: UsageStore
     let openSettings: () -> Void
-
     private var fmt: TimeFormatting { TimeFormatting() }
 
     var body: some View {
-        let now = store.now
-        let limits = store.claudeLimits
-        let projections = store.projections
-
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Claude", plan: store.planName) {
-                if store.isFeedLive {
-                    LiveBadge().help("Updating live from Claude Code's status line")
-                } else if let updated = store.lastUpdated {
-                    Text("Updated \(TimeFormatting.duration(now.timeIntervalSince(updated))) ago")
-                        .foregroundStyle(store.isStale ? Color.orange : Color.secondary)
-                }
+        VStack(spacing: 12) {
+            HStack {
+                Text("Subscription balances").font(.headline)
+                Spacer()
+                if store.isLoading { ProgressView().controlSize(.small) }
             }
-
-            if limits.isEmpty {
-                Text(store.visibleError?.message(now: now) ?? "Loading usage…")
-                    .font(.callout)
-                    .foregroundStyle(store.visibleError == nil ? Color.secondary : Color.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(limits) { limit in
-                    LimitRowView(limit: limit, projection: projections[limit.kind],
-                                 samples: store.history.samples(for: limit), now: now, fmt: fmt)
-                }
-            }
-
-            if let snapshot = store.apiSnapshot {
-                if !snapshot.weeklyBreakdown.isEmpty {
-                    BreakdownView(rows: snapshot.weeklyBreakdown)
-                }
-                if let extra = snapshot.extraUsage {
-                    ExtraUsageRow(extra: extra)
-                }
-            }
-
-            if !limits.isEmpty, let err = store.visibleError {
-                Label(err.message(now: now), systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if store.prefs.trackAntigravity {
-                Divider()
-                antigravitySection(now: now, projections: projections)
-            }
-
-            if store.showsCodex {
-                Divider()
-                codexSection(now: now, projections: projections)
-            }
-
             Divider()
-            footer(now: now)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    let claude = store.claudeLimits
+                    let fromDashboard = claude.contains { store.dashboard[.claude]?.contains($0) == true }
+                    section(.claude, claude, fromDashboard ? "Dashboard" : "Status line",
+                            "Enable the Claude Code feed or connect the Claude dashboard.", Links.usagePage)
+                    Divider()
+                    section(.gemini, store.geminiLimits, "Dashboard",
+                            "Connect the Chrome extension and open Usage limits.", Links.geminiUsagePage)
+                    if store.showsCodex {
+                        Divider()
+                        section(.codex, store.codexLimits, store.codexSource,
+                                "Sign in to Codex to read account limits.", Links.codexUsagePage)
+                    }
+                    if store.prefs.trackAntigravity {
+                        Divider()
+                        section(.antigravity, store.antigravityLimits, store.googleSource,
+                                "Sign in to the Antigravity CLI or open Antigravity.", nil)
+                    }
+                }
+                .padding(.trailing, 8)
+            }
+            .frame(height: min(510, (NSScreen.main?.visibleFrame.height ?? 800) - 170))
+            Divider()
+            HStack(spacing: 16) {
+                Button("Refresh") { Task { await store.refresh() } }
+                    .keyboardShortcut("r")
+                    .disabled(!store.canRefresh)
+                    .help("Check account limits and reread local feeds. Reload dashboard tabs for new browser readings.")
+                Link("Connect dashboards", destination: Links.dashboardSetup)
+                Spacer()
+                Button { openSettings() } label: { Image(systemName: "gearshape") }
+                    .keyboardShortcut(",").accessibilityLabel("Settings")
+                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
+                    .keyboardShortcut("q").accessibilityLabel("Quit")
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
         }
         .padding(16)
-        .frame(width: 340)
+        .frame(width: 380)
     }
 
-    @ViewBuilder
-    private func antigravitySection(now: Date, projections: [String: Projection]) -> some View {
-        let limits = store.antigravityLimits
-        SectionHeader(title: Provider.antigravity.displayName, plan: store.antigravity?.planName) {
-            if store.antigravityRunning && !store.isAntigravityStale {
-                LiveBadge().help("Reading quota from the running Antigravity app")
-            } else if let seen = store.antigravity?.fetchedAt {
-                Text("Last seen \(TimeFormatting.duration(now.timeIntervalSince(seen))) ago")
-                    .foregroundStyle(store.isAntigravityStale ? Color.orange : Color.secondary)
-                    .help(store.antigravityRunning ? "Antigravity is running but not answering"
-                                                   : "Antigravity is closed, so this is its last reading")
-            }
-        }
-
-        if limits.isEmpty {
-            Text(store.antigravityRunning ? "Reading Antigravity quota…" : "Open Antigravity to see your quota.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(limits) { limit in
-                LimitRowView(limit: limit, projection: projections[limit.kind],
-                             samples: store.history.samples(for: limit), now: now, fmt: fmt)
-            }
-        }
-
-        // Usage only reaches the widget through the open desktop app; the
-        // CLI keeps using the same quota while it's closed.
-        if !store.antigravityRunning && !limits.isEmpty {
-            Label("Antigravity is closed, so this may be out of date. Open it to update, including any use in the Antigravity CLI.",
-                  systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-
-        if store.antigravityRunning, let err = store.antigravityError {
-            Label(err.message(now: now), systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder
-    private func codexSection(now: Date, projections: [String: Projection]) -> some View {
-        let limits = store.codexLimits
-        SectionHeader(title: "OpenAI · Codex", plan: store.codex?.planName) {
-            if let seen = store.codex?.fetchedAt {
-                Text("Last seen \(TimeFormatting.duration(now.timeIntervalSince(seen))) ago")
-                    .foregroundStyle(.secondary)
-                    .help("Codex records your plan limits as you use it on this Mac")
-            }
-        }
-
-        if limits.isEmpty {
-            Text("Use Codex to see your ChatGPT plan limits.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(limits) { limit in
-                LimitRowView(limit: limit, projection: projections[limit.kind],
-                             samples: store.history.samples(for: limit), now: now, fmt: fmt)
-            }
-        }
-    }
-
-    private func footer(now: Date) -> some View {
-        HStack(spacing: 14) {
-            Button {
-                Task { await store.refresh() }
-            } label: {
-                if store.isLoading {
-                    Text("Refreshing…")
-                } else if let until = store.cooldownUntil {
-                    Text("Refresh in \(TimeFormatting.duration(until.timeIntervalSince(now)))")
+    private func section(_ provider: Provider, _ rows: [UsageLimit], _ source: String,
+                         _ hint: String, _ url: URL?) -> some View {
+        let stale = store.staleProviders.contains(provider)
+        let projections = store.projections
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                if let url {
+                    Link(destination: url) {
+                        Label(provider.displayName, systemImage: "arrow.up.right.square")
+                    }
                 } else {
-                    Text("Refresh")
+                    Text(provider.displayName)
+                }
+                Spacer()
+                if let date = rows.map(\.observedAt).min() {
+                    let age = store.now.timeIntervalSince(date)
+                    Text("\(source) · \(age < 60 ? "just now" : TimeFormatting.duration(age) + " ago")")
+                        .font(.caption)
+                        .foregroundStyle(stale || source == "Cached" ? Color.orange : Color.secondary)
                 }
             }
-            .keyboardShortcut("r")
-            .disabled(!store.canRefresh)
-            .help(store.cooldownUntil != nil ? "Anthropic asked us to wait before checking again" : "Check usage now")
-
-            if store.showsCodex {
-                Menu("Usage pages") {
-                    Button("Claude") { NSWorkspace.shared.open(Links.usagePage) }
-                    Button("OpenAI Codex") { NSWorkspace.shared.open(Links.codexUsagePage) }
+            .font(.headline)
+            if rows.isEmpty {
+                Text(hint).font(.callout).foregroundStyle(.secondary)
+            } else {
+                ForEach(rows) { limit in
+                    LimitRowView(limit: limit, projection: stale ? nil : projections[limit.kind],
+                                 samples: store.history.samples(for: limit), now: store.now, fmt: fmt)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-            } else {
-                Button("Usage page") { NSWorkspace.shared.open(Links.usagePage) }
-            }
-
-            Spacer()
-
-            Button { openSettings() } label: { Image(systemName: "gearshape") }
-                .keyboardShortcut(",")
-                .help("Settings")
-                .accessibilityLabel("Settings")
-            Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
-                .keyboardShortcut("q")
-                .help("Quit")
-                .accessibilityLabel("Quit")
-        }
-        .buttonStyle(.borderless)
-        .font(.callout)
-    }
-}
-
-struct SectionHeader<Status: View>: View {
-    let title: String
-    let plan:  String?
-    @ViewBuilder let status: () -> Status
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(title).font(.headline)
-            if let plan {
-                Text(plan)
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.quaternary, in: Capsule())
-            }
-            Spacer()
-            status().font(.caption)
-        }
-    }
-}
-
-struct LiveBadge: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle().fill(.green).frame(width: 6, height: 6)
-            Text("Live")
-        }
-        .foregroundStyle(.secondary)
-    }
-}
-
-struct ExtraUsageRow: View {
-    let extra: ExtraUsage
-
-    var body: some View {
-        HStack {
-            Text("Extra usage this month").foregroundStyle(.secondary)
-            Spacer()
-            if let limit = extra.limit {
-                Text("\(extra.used.formatted) of \(limit.formatted)").monospacedDigit()
-            } else {
-                Text(extra.used.formatted).monospacedDigit()
+                if stale {
+                    Text("May be out of date. Refresh the source to check your balance.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
             }
         }
-        .font(.caption)
     }
 }

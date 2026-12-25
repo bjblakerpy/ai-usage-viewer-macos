@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "AI Usage Viewer dashboards",
+  "version": "1.0",
+  "permissions": ["nativeMessaging"],
+  "background": {"service_worker": "worker.js"},
+  "content_scripts": [{
+    "matches": ["https://gemini.google.com/usage*", "https://claude.ai/settings/usage*"],
+    "js": ["parse.js", "capture.js"]
+  }]
+}

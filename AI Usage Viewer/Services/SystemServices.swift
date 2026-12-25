@@ -35,7 +35,7 @@ final class SystemMonitor {
             MainActor.assumeIsolated { self?.becameActive() }
         })
 
-        pathMonitor.pathUpdateHandler = { path in
+        pathMonitor.pathUpdateHandler = { [weak self] path in
             let up = path.status == .satisfied
             Task { @MainActor [weak self] in self?.networkChanged(up: up) }
         }

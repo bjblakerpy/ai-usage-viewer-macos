@@ -28,7 +28,7 @@ nonisolated enum ProcessRunner {
                     try? stdin.fileHandleForWriting.close()
                 }
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                    if p.isRunning { p.terminate() }
+                    if p.isRunning { kill(p.processIdentifier, SIGKILL) }
                 }
                 let data = out.fileHandleForReading.readDataToEndOfFile()
                 p.waitUntilExit()

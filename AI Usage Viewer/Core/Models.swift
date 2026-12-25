@@ -37,11 +37,12 @@ nonisolated enum LimitGroup: String, Codable, Sendable {
 }
 
 nonisolated enum Provider: String, Codable, Sendable {
-    case claude, antigravity, codex
+    case claude, antigravity, codex, gemini
 
     var displayName: String {
         switch self {
         case .claude:      "Claude"
+        case .gemini:      "Gemini Apps"
         case .antigravity: "Google · Antigravity"
         case .codex:       "OpenAI · Codex"
         }
@@ -80,6 +81,7 @@ nonisolated struct UsageLimit: Codable, Equatable, Sendable, Identifiable {
         let name: String
         switch provider {
         case .claude:      name = "Claude"
+        case .gemini:      name = "Gemini Apps"
         case .codex:       name = "Codex"
         case .antigravity: name = "Antigravity"
         }
@@ -203,9 +205,7 @@ nonisolated enum UsageError: LocalizedError, Equatable, Sendable {
 }
 
 nonisolated enum UsageMerger {
-    // Combines the last API snapshot with the Claude Code status-line feed.
-    // For each limit the newer observation wins. A window whose reset time
-    // has passed is shown as reset (0%) rather than its stale percentage.
+    // A passed reset needs a new observation before we know the balance.
     static func merge(api: [UsageLimit], feed: [UsageLimit], now: Date) -> [UsageLimit] {
         var result = api
         for f in feed {
@@ -219,13 +219,7 @@ nonisolated enum UsageMerger {
                 result.append(f)
             }
         }
-        for i in result.indices {
-            if let r = result[i].resetsAt, r <= now {
-                result[i].percent = 0
-                result[i].resetsAt = nil
-                result[i].serverSeverity = .normal
-            }
-        }
+        result.removeAll { !$0.isCurrent(at: now) }
         let order = [UsageLimit.sessionKind, UsageLimit.weeklyAllKind]
         return result.enumerated().sorted { a, b in
             let ia = order.firstIndex(of: a.element.kind) ?? order.count + a.offset

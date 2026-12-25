@@ -46,7 +46,7 @@ final class StatusItemController: NSObject {
     private func observe() {
         withObservationTracking {
             update()
-        } onChange: {
+        } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observe() }
         }
     }
@@ -55,7 +55,7 @@ final class StatusItemController: NSObject {
         guard let button = statusItem.button else { return }
         let p = store.menuBar()
         button.image = switch p.provider {
-        case .antigravity: MenuBarRenderer.sparkle()
+        case .antigravity, .gemini: MenuBarRenderer.sparkle()
         case .codex:       MenuBarRenderer.prompt()
         case .claude:      MenuBarRenderer.icon(session: p.sessionFraction, weekly: p.weeklyFraction)
         }
@@ -105,6 +105,8 @@ final class StatusItemController: NSObject {
 }
 
 enum Links {
+    static let geminiUsagePage = URL(string: "https://gemini.google.com/usage")!
+    static let dashboardSetup = URL(string: "https://github.com/bjblakerpy/ai-usage-viewer-macos/tree/codex/subscription-quotas#dashboard-setup")!
     static let usagePage = URL(string: "https://claude.ai/settings/usage")!
     static let codexUsagePage = URL(string: "https://chatgpt.com/codex/settings/usage")!
     static let repo = URL(string: "https://github.com/bjblakerpy/ai-usage-viewer-macos")!

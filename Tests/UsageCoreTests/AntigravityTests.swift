@@ -145,11 +145,11 @@ import Testing
         let shown = MenuBarPresenter.present(limits: limits, projections: p, mode: .auto,
                                              staleProviders: [.claude], now: t0, fmt: fmt)
         #expect(shown.provider == .antigravity)
-        #expect(shown.text == "90%")
+        #expect(shown.text == "10%")
         #expect(!shown.isStale)   // only Claude's data is stale
         let sessionOnly = MenuBarPresenter.present(limits: limits, projections: p, mode: .session,
                                                    staleProviders: [], now: t0, fmt: fmt)
         #expect(sessionOnly.provider == .claude)
-        #expect(sessionOnly.text == "30%")
+        #expect(sessionOnly.text == "70%")
     }
 }

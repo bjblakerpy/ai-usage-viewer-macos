@@ -50,7 +50,7 @@ nonisolated enum AlertPlanner {
                     let crossed = settings.thresholdValues.sorted().filter { Double($0) <= limit.percent }
                     if let top = crossed.last, !fired.contains("threshold\(top)|\(window)") {
                         actions.append(.deliver(id: "threshold\(top)|\(window)",
-                                                title: "\(name) at \(TimeFormatting.percent(limit.percent))",
+                                                title: "\(name) at \(TimeFormatting.percent(limit.percent)) used",
                                                 body: resetText))
                         // Jumping straight past several thresholds sends one alert, not a burst.
                         for t in crossed.dropLast() where !fired.contains("threshold\(t)|\(window)") {
@@ -76,8 +76,8 @@ nonisolated enum AlertPlanner {
                 let id = "reset|\(window)"
                 if !fired.contains(id) {
                     actions.append(.schedule(id: id, at: resetsAt,
-                                             title: "\(name) limit has reset",
-                                             body: "You're back to full capacity."))
+                                             title: "\(name) reset time reached",
+                                             body: "Check your latest balance in AI Usage Viewer."))
                 }
             }
         }
