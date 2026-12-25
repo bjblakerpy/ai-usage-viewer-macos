@@ -102,11 +102,10 @@ func limit(_ kind: String = UsageLimit.sessionKind, percent: Double, resetsIn: T
         #expect(UsageMerger.merge(api: api, feed: feed, now: t0)[0].percent == 20)
     }
 
-    @Test func passedResetShowsAsReset() {
+    @Test func passedResetNeedsFreshObservation() {
         let api = [limit(percent: 97, resetsIn: -60)]
         let merged = UsageMerger.merge(api: api, feed: [], now: t0)
-        #expect(merged[0].percent == 0)
-        #expect(merged[0].resetsAt == nil)
+        #expect(merged.isEmpty)
     }
 
     @Test func sessionAndWeeklyComeFirst() {
@@ -235,8 +234,8 @@ func limit(_ kind: String = UsageLimit.sessionKind, percent: Double, resetsIn: T
         let actions = plan(l)
         #expect(actions.contains { $0.id.hasPrefix("limited|") })
         #expect(actions.contains(.schedule(id: "reset|session@\(l.windowKey!)", at: l.resetsAt!,
-                                           title: "Claude session (5-hour) limit has reset",
-                                           body: "You're back to full capacity.")))
+                                           title: "Claude session (5-hour) reset time reached",
+                                           body: "Check your latest balance in AI Usage Viewer.")))
         // No threshold alerts once limited.
         #expect(!actions.contains { $0.id.hasPrefix("threshold") })
     }
@@ -266,16 +265,16 @@ func limit(_ kind: String = UsageLimit.sessionKind, percent: Double, resetsIn: T
     @Test func autoPicksAtRiskSessionAndShowsTimeToLimit() {
         let p = present([limit(percent: 48, resetsIn: 4 * 3600 + 18 * 60),
                          limit(UsageLimit.weeklyAllKind, percent: 60, resetsIn: 6 * 86400)])
-        #expect(p.text == "48%")
+        #expect(p.text == "52%")
         #expect(p.caption == "~45m")
         #expect(p.severity == .warning)
-        #expect(p.sessionFraction == 0.48)
+        #expect(p.sessionFraction == 0.52)
     }
 
     @Test func autoPicksHigherPercentWhenAllOnPace() {
         let p = present([limit(percent: 10, resetsIn: 3600),
                          limit(UsageLimit.weeklyAllKind, percent: 30, resetsIn: 3 * 86400)])
-        #expect(p.text == "30%")
+        #expect(p.text == "70%")
         #expect(p.caption == "7d")
         #expect(p.severity == .normal)
     }
@@ -289,7 +288,7 @@ func limit(_ kind: String = UsageLimit.sessionKind, percent: Double, resetsIn: T
     @Test func bothMode() {
         let p = present([limit(percent: 10, resetsIn: 3600),
                          limit(UsageLimit.weeklyAllKind, percent: 30, resetsIn: 3 * 86400)], mode: .both)
-        #expect(p.text == "10% · 30%")
+        #expect(p.text == "90% · 70%")
         #expect(p.caption == nil)
     }
 

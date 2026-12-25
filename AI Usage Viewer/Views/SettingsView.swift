@@ -17,7 +17,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Menu bar") {
-                Picker("Show", selection: $prefs.menuBarMode) {
+                Picker("Show remaining", selection: $prefs.menuBarMode) {
                     ForEach(MenuBarMode.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Launch at login", isOn: $launchAtLogin)
@@ -34,8 +34,8 @@ struct SettingsView: View {
                 Toggle("Warn when I'm on pace to hit a limit within the hour", isOn: $prefs.notifyProjection)
                 Toggle("Alert at usage thresholds", isOn: $prefs.notifyThresholds)
                 if prefs.notifyThresholds {
-                    Stepper("First alert at \(prefs.thresholdLow)%", value: $prefs.thresholdLow, in: 50...(prefs.thresholdHigh - 1), step: 5)
-                    Stepper("Second alert at \(prefs.thresholdHigh)%", value: $prefs.thresholdHigh, in: (prefs.thresholdLow + 1)...99, step: 1)
+                    Stepper("First alert at usage of \(prefs.thresholdLow)%", value: $prefs.thresholdLow, in: 50...(prefs.thresholdHigh - 1), step: 5)
+                    Stepper("Second alert at usage of \(prefs.thresholdHigh)%", value: $prefs.thresholdHigh, in: (prefs.thresholdLow + 1)...99, step: 1)
                 }
                 Toggle("Notify when a limit resets after heavy use", isOn: $prefs.notifyResets)
                     .onChange(of: prefs.notifyResets) { _, on in
@@ -57,7 +57,7 @@ struct SettingsView: View {
 
             Section {
                 feedStatus
-                Text("Claude Code in a terminal hands your usage to its status line on every update. With live updates on, a small script saves it for this app, so the numbers move as you work without using Anthropic's usage-check limit. The desktop app's Code tab doesn't run status lines, so while you work there the app checks every 15 minutes instead. Any status line you already have keeps working, and removing this restores it.")
+                Text("The status line sends session and weekly limits after Claude Code responds. For updates while it is idle, connect the Claude dashboard in Chrome.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -75,10 +75,10 @@ struct SettingsView: View {
                     if store.antigravityRunning {
                         Label("Connected to Antigravity", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else {
-                        Label("Antigravity isn't running", systemImage: "circle").foregroundStyle(.secondary)
+                        Label("Waiting for Antigravity", systemImage: "circle").foregroundStyle(.secondary)
                     }
                 }
-                Text("Antigravity's quota is per model (Gemini, and the Claude and GPT-OSS models it runs on its own quota). The session and weekly rows show whichever model has used the most, named after the dot. It's read from the Antigravity app on this Mac while it's running; when it's closed you'll see the last reading. Nothing extra is signed in to or sent anywhere. The Gemini web app and Gemini API billing aren't covered.")
+                Text("Checks account quota through the Antigravity CLI, with the desktop app as a fallback. Gemini Apps has a separate dashboard.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,14 +93,14 @@ struct SettingsView: View {
                     }
                 if prefs.trackCodex {
                     if store.codex != nil {
-                        Label("Reading Codex's session logs", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Label("Quota source · " + store.codexSource, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else if store.codexInstalled {
                         Label("Codex found; waiting for your first session", systemImage: "circle").foregroundStyle(.secondary)
                     } else {
                         Label("Codex isn't installed on this Mac", systemImage: "circle").foregroundStyle(.secondary)
                     }
                 }
-                Text("ChatGPT plan limits for Codex (the CLI, IDE extension and app) are read from the session logs Codex keeps in ~/.codex, so they update as you use Codex on this Mac. Nothing is signed in to or sent anywhere. The section appears once Codex is installed. ChatGPT chat limits and OpenAI API billing aren't covered.")
+                Text("Codex checks your signed-in account across devices. Only allowances exposed by Codex appear. Local logs provide a fallback.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

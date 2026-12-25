@@ -1,133 +1,65 @@
 # AI Usage Viewer
 
-A macOS menu-bar app that shows your AI plan usage at a glance — Claude,
-Gemini (through Google Antigravity) and OpenAI (through Codex) — and, more
-usefully, whether you're on track to run out before your limits reset.
-(It was called Claude Usage Viewer until it grew the other two.)
+A macOS menu bar app for checking how much of your paid AI subscriptions remains. **The percentages and bars show what you have left.** Alerts still use the percentage consumed. For example, the 80% usage alert means you have 20% left.
 
-```
-▬ 75% ~33m        ← session at 75%, on pace to hit the limit in ~33 minutes
-```
+The menu bar favors the most urgent fresh limit. Click it to see each account window, when it resets, the source and age of its last reading, and a projection when enough information is available. The sparkle represents Google, the prompt represents OpenAI, and the stacked bars represent Claude.
 
-- **Pace, not just percentage.** 48% with 4 hours left is fine if it took
-  four hours to get there and not fine if it took forty minutes. The menu bar
-  turns amber/red based on the *projection*, and shows time-to-limit.
-- **Live while you work.** Claude Code passes your usage to its status line on
-  every update; a small script saves it for the app, so numbers move in real
-  time without spending Anthropic's (shared, tight) usage-check rate limit.
-- **Everything the usage API knows:** session and weekly limits (plus any
-  per-model weekly limits), a pace marker and sparkline per window, this
-  week's usage by product, and extra-usage spend.
-- **Google Antigravity too.** While the Antigravity app is running, its
-  quota shows in its own popover section as a session (5-hour) and a weekly
-  row, like Claude's, with the same pace projection and alerts. Antigravity
-  counts quota per model, so each row is the most-used model in that window,
-  named after a "·" (e.g. "Weekly · Gemini 4 Argon").
-  The menu bar shows whichever limit, from any service, is closest to running
-  out — a ✦ icon means it's an Antigravity one.
-- **OpenAI too.** If you use Codex (OpenAI's CLI, IDE extension or app), your
-  ChatGPT plan's 5-hour and weekly Codex limits get their own section, read
-  from the session logs Codex keeps on your Mac. A `>_` icon in the menu bar
-  means the most urgent limit is a Codex one. The section stays hidden until
-  Codex is installed.
-- **Notifications** when you're on pace to hit a limit within the hour, at
-  80%/95% (adjustable), when a limit is reached, and when it resets.
-- Dims when the data is stale; right-click for Refresh / Settings / Quit.
+## What it tracks
 
-## Requirements
+Use the **same paid account and workspace** in each local client and corresponding browser dashboard as on your other devices. A provider's shared balance already accounts for activity elsewhere. The app never adds together balances from multiple devices.
 
-- macOS 15.6 or later, Xcode 26
-- [Claude Code](https://claude.ai/code) installed and signed in with a Claude
-  Pro, Max, Team or Enterprise plan
+| Subscription | Source | Coverage |
+|---|---|---|
+| Claude | [Claude usage](https://claude.ai/settings/usage) through the optional Chrome extension and [Claude Code status line](https://code.claude.com/docs/en/statusline) | Current session and overall weekly limits. The newest observation wins for each window. The status line alone updates only when Claude Code supplies data. |
+| Gemini Apps | [Gemini usage](https://gemini.google.com/usage) through the Chrome extension | Current and weekly Gemini Apps balances, separate from Antigravity. |
+| OpenAI | [Codex App Server](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md) via local Codex sign-in | Account limits returned by Codex, including shared usage where exposed. Check ChatGPT Settings → Usage for any additional limits. Local Codex session logs are a fallback. |
+| Google Antigravity | [Antigravity CLI](https://antigravity.google/docs/cli/commands/usage/) via Google sign-in | Each reported model group's percentage windows. Falls back to the running desktop app's local status service if necessary. |
+
+The viewer does not measure API billing, dollar credits, every feature-specific cap, or consumption by device. It no longer reads or renews Claude Code Keychain credentials. The old Claude product breakdown and extra-spend rows are no longer available.
 
 ## Install
 
-```bash
-git clone https://github.com/bjblakerpy/ai-usage-viewer-macos.git
-cd ai-usage-viewer-macos
-make install        # runs tests, builds Release, installs to /Applications, launches
-make install-feed   # optional but recommended: live updates from Claude Code
-```
+Requires macOS 15.6 or later and Xcode 26 or later to build. Choose your signing team in Xcode if necessary. From this checkout run:
 
-Set your signing team once in Xcode (target → Signing & Capabilities → Team;
-a free Apple ID works). The app turns on **Launch at login** the first time
-it runs; change it in Settings.
+    make install
 
-Live updates can also be turned on or off in **Settings → Live updates from
-Claude Code**. Turning them on sets `statusLine` in `~/.claude/settings.json`
-(a backup is saved next to it as `settings.json.usage-viewer-backup`); if you
-already had a status line it keeps working unchanged, and turning live
-updates off restores it exactly.
+This tests and builds the app, replaces the copy in Applications, and launches it. For a prebuilt local bundle, copy AI Usage Viewer.app into Applications and open it instead.
 
-## How it works
+- **OpenAI** — Sign in with your ChatGPT subscription in Codex. The app looks for the CLI in ~/.local/bin, /opt/homebrew/bin, /usr/local/bin and the standard ChatGPT and Codex app bundles.
+- **Antigravity** — Sign in with Google in the agy CLI. Use version 1.5.22 or newer for agy usage --json. Versions 1.5.13 through 1.5.21 use the /usage command in JSON output mode.
+- **Claude Code** — Optionally enable live updates in Settings. The installer saves any previous status line, runs it alongside the feed and restores it when disabled.
+- **Claude and Gemini Apps** — Follow the dashboard setup below, especially if you use web or mobile apps while Claude Code is idle.
 
-| Source | When | Cost |
-|---|---|---|
-| Status-line feed (`~/Library/Application Support/AI Usage Viewer/statusline-feed.json`) | Whenever Claude Code updates its status line | Free |
-| Antigravity's local language server (`GetUserStatus` on a loopback port) | Every 60 s while Antigravity is running; the last reading is kept when it's closed | Free, local |
-| Codex session logs (`~/.codex/sessions/…/rollout-*.jsonl`, or `$CODEX_HOME`) | Every 60 s; only changed files are re-read, and only their last 512 KB | Free, local |
-| `GET api.anthropic.com/api/oauth/usage` | Every 15 min (30 while the feed is live), on wake/unlock, when you open the popover and data is >5 min old | Shares a ~3-calls-per-5-min limit with every Claude client on your login |
+## Dashboard setup
 
-The API call uses the OAuth token Claude Code keeps in the keychain item
-`Claude Code-credentials`, read with `/usr/bin/security` (no keychain prompt).
-Claude Code renews that login while it runs in a terminal or IDE. The Claude
-desktop app keeps its own login, so while you only use the desktop app the
-keychain login expires after about 8 hours; the app then renews it the same
-way Claude Code does and writes it back to the same keychain item, keeping
-everything else in it. It never does this while a terminal/IDE Claude Code is
-running, so the two can't race. On HTTP 429 it waits exactly as long as `Retry-After` says, plus a
-little jitter. Nothing is sent anywhere except Anthropic's own API.
+This optional integration requires Chrome on this Mac, English-language dashboards, and /usr/bin/python3 from Apple's developer tools. Use a single Chrome profile and one dashboard tab per account. Keep the extension folder in a permanent location.
 
-For Antigravity, the app finds the desktop app's language server and its
-CSRF token from the discovery file Antigravity writes while it runs
-(`~/.gemini/antigravity/daemon/hub_*.json`, since version 2.34), or from
-the server's command line with `ps`/`lsof` on older versions. It then asks
-the server for your status over `127.0.0.1` (its self-signed certificate is
-trusted for loopback only). The server talks to Google with Antigravity's
-own session; this app never sees a Google token. Antigravity counts quota
-per model, and only some models (e.g. Gemini 4 Argon) have a weekly limit;
-the rest have only the 5-hour one. A window you haven't used yet shows 0%
-and its reset time moves forward until you do.
+1. Open chrome://extensions in Chrome. Enable Developer mode, click **Load unpacked**, and choose the **Browser/extension** folder.
+2. Copy the 32-letter ID from the AI Usage Viewer dashboards extension card.
+3. From Terminal in the folder containing Browser, run the following, replacing EXTENSION_ID with that ID.
 
-The Antigravity CLI (`agy`) runs its own server and doesn't publish its
-token, so it can't be read directly. It uses the same account and quota,
-though, so CLI use shows up whenever the desktop app is open. The Gemini web
-app and Gemini API billing aren't covered — no usable usage source exists
-for them. Turn it off in Settings → Google Antigravity.
+       /usr/bin/python3 Browser/dashboard.py --install EXTENSION_ID
 
-For OpenAI, Codex writes each session to a JSON-lines log, and its
-`token_count` events include your plan's `rate_limits` (percent used, window
-length, reset time), the same numbers its `/status` shows. The app reads the
-newest of those; it never reads Codex's login or calls OpenAI. That means the
-numbers update as you use Codex on this Mac: Codex use elsewhere (another
-computer, Codex cloud tasks) shows up the next time you use it here. ChatGPT
-chat limits and OpenAI API billing aren't covered. Turn it off in Settings →
-OpenAI.
+4. Open or reload [Claude usage](https://claude.ai/settings/usage) and [Gemini usage](https://gemini.google.com/usage) directly. Sign in to each service if needed. Confirm that the app shows **Dashboard** and matches the remaining percentage (100 minus the displayed usage).
+5. Leave those dedicated tabs open in the background. The extension reloads hidden usage tabs about every five minutes after a successful reading. Visible pages are not reloaded automatically. Chrome may suspend background tabs, and sign-in expiry or changes to the English labels can stop updates. Reload a dashboard to force a new reading.
 
-The app is not sandboxed: it needs to run `/usr/bin/security`, `ps` and
-`lsof`, find the installed `claude` binary (for the User-Agent), read
-`~/.codex` and read/write the feed.
+The extension reads rendered text on those two paths. It sends only the provider, window, percentages and reset times to a local Chrome native messaging helper. It requests no cookie or history permissions. The helper writes small JSON snapshots in ~/Library/Application Support/AI Usage Viewer. The browser and CLI accounts cannot be matched automatically. Avoid mixing accounts and allow cached readings to refresh after switching.
 
-Upgrading from Claude Usage Viewer: `make install` removes the old app, and
-on first launch the app moves its folder to `Application Support/AI Usage
-Viewer`, points the live-update status line at the moved script, and
-re-registers launch at login from the new location. Settings and history
-carry over (the bundle ID is unchanged).
+To disconnect, remove the extension in Chrome and remove com.aiusageviewer.dashboard.json from ~/Library/Application Support/Google/Chrome/NativeMessagingHosts. The dashboard.py helper and the two files ending in -dashboard.json can then be removed from the app support folder.
+
+## Refresh and privacy
+
+The app checks Codex and Antigravity independently every two minutes and on wake or popover open if the last check was at least a minute ago. **Refresh** checks both clients and rereads the local feeds. Browser reloads run separately. Claude Code and dashboard files are checked every ten seconds.
+
+Readings older than ten minutes are marked stale and excluded from new alerts. Expired windows disappear until a new reading arrives. Without a reset time, the app drops the reading after thirty minutes. Account checks use the signed-in CLIs, which contact their providers. The app does not send a model prompt for quota checks. Local fallbacks may lag behind activity elsewhere. The desktop Antigravity fallback uses its local language server and may only expose one window per model.
+
+Eight days of percentage history are saved locally for the charts and pace estimates. The app runs outside the App Sandbox for CLI access, the Claude Code status-line integration, and local fallbacks.
 
 ## Development
 
-```
-AI Usage Viewer/
-  Core/       pure logic, Foundation only — also built as the UsageCore package
-  Services/   keychain, CLI, API, Antigravity and Codex clients, system events, notifications
-  Store/      UsageStore (state + scheduling), Preferences
-  Views/      SwiftUI popover and settings
-  App/        entry point, NSStatusItem controller
-Tests/UsageCoreTests/
-```
+    swift test
+    node Browser/test.js
+    python3 Browser/test_host.py
+    make build
 
-`make test` runs the unit tests (projection math, parsing made-up API,
-Antigravity and Codex responses, scheduling, alerts, login renewal, the
-folder migration, and the status-line installer including running the
-generated script). The Xcode project picks up new files in
-`AI Usage Viewer/` automatically.
+Core contains the Foundation-only parsers and projection logic. Services runs the account connectors. UsageStore schedules updates. Browser contains the optional Chrome extension and native messaging helper. The browser tests use sample text and a temporary home directory.

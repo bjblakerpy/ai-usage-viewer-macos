@@ -1,14 +1,4 @@
-// Codex.swift
-// AI Usage Viewer
-//
-// OpenAI usage comes from Codex, OpenAI's coding agent (CLI, IDE extension
-// and desktop app), which is what ChatGPT plan limits apply to. Codex
-// records every session as JSON lines under ~/.codex/sessions/YYYY/MM/DD/
-// rollout-*.jsonl, and each `token_count` event carries the plan's
-// `rate_limits`, the same numbers Codex's own /status shows. Reading those
-// files needs no login and costs nothing: we never touch Codex's
-// credentials or call OpenAI.
-//
+// Offline fallback for the Codex account connector. Keep log timestamps intact.
 //   {"timestamp":"…","type":"event_msg","payload":{"type":"token_count",
 //    "rate_limits":{"primary":{"used_percent":12.0,"window_minutes":300,
 //    "resets_at":1790000000},"secondary":{…},"plan_type":"plus"}}}

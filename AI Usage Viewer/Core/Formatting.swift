@@ -50,7 +50,7 @@ nonisolated enum Describe {
     }
 
     static func reset(_ limit: UsageLimit, now: Date, fmt: TimeFormatting) -> String {
-        guard let r = limit.resetsAt else { return "Window reset" }
+        guard let r = limit.resetsAt else { return "Reset unknown" }
         return "Resets in \(TimeFormatting.duration(r.timeIntervalSince(now))) · \(fmt.clock(r, now: now))"
     }
 }
